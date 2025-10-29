@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import './Dashboard.css';
+import AdminUpload from './AdminUpload';
 
 const Dashboard = () => {
-  const { token } = useAuth();
+  const { userObj } = useAuth();
   const [requests, setRequests] = useState([]);
   const [stats, setStats] = useState({
     totalUsers: 150,
@@ -83,6 +84,39 @@ const Dashboard = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterAdGroup, setFilterAdGroup] = useState('');
 
+  const handleDenyAccess = async (requestId) => {
+  try {
+    // Uncomment and update backend endpoint when ready
+    /*
+    const response = await fetch(
+      `http://localhost:8080/api/access-requests/${requestId}/deny`, 
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        }
+      }
+    );
+    if (response.ok) {
+      alert(`Access request denied for ID: ${requestId}`);
+      setRequests(requests.filter(req => req.id !== requestId));
+    } else {
+      alert('Failed to deny access');
+    }
+    */
+    
+    // Static demo behaviour
+    alert(`Access request denied for ID: ${requestId}`);
+    setRequests(requests.filter(req => req.id !== requestId));
+
+  } catch (error) {
+    console.error('Error denying access:', error);
+    alert('Failed to deny access');
+  }
+};
+
+
   const handleGrantAccess = async (requestId) => {
     try {
       // Commented API call - uncomment when backend is ready
@@ -129,6 +163,7 @@ const Dashboard = () => {
     <div className="container-fluid p-4">
       <div className="mb-4">
         <h2 className="fw-bold text-dark mb-1">Dashboard</h2>
+        <AdminUpload adminUserId={userObj?.id} />
         <p className="text-muted">Access Request Management</p>
       </div>
 
@@ -250,6 +285,13 @@ const Dashboard = () => {
                         >
                           <i className="bi bi-check-circle me-2"></i>
                           Grant Access
+                        </button>
+                        <button 
+                          className="btn btn-danger px-3 py-2 ms-2"
+                          onClick={() => handleDenyAccess(request.id)}
+                        >
+                          <i className="bi bi-x-circle me-2"></i>
+                          Deny Access
                         </button>
                       </td>
                     </tr>

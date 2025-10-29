@@ -4,12 +4,17 @@ import 'bootstrap/dist/css/bootstrap.min.css';
 import 'bootstrap-icons/font/bootstrap-icons.css';
 import './Dashboard.css';
 import ReportSearch from '../../components/Reportsearch/ReportSearch';
+import FavouritesSection from './Favourites';
+import axios from 'axios';
+import UserNotification from '../../components/notification/UserNotification';
+
 
 const Dashboard = () => {
-  const { user, token } = useAuth();
+  const { user, userObj } = useAuth();
   const [subscribedGroups, setSubscribedGroups] = useState([]);
   const [recentReports, setRecentReports] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [favourites, setFavourites] = useState([]);   
 
   // Static data for demo - will be replaced with API call when backend is ready
   const staticSubscribedGroups = [
@@ -26,11 +31,11 @@ const Dashboard = () => {
   ];
 
   const staticRecentReports = [
-    { id: 1, reportName: 'Q4 Credit Card Analysis', groupName: 'Credit Card Group', dateAccessed: '2025-10-10' },
-    { id: 2, reportName: 'Risk Assessment Report 2025', groupName: 'Risk Compliance Group', dateAccessed: '2025-10-09' },
-    { id: 3, reportName: 'Loan Approval Metrics', groupName: 'Loan Group', dateAccessed: '2025-10-08' },
-    { id: 4, reportName: 'Monthly Investment Summary', groupName: 'Investment Group', dateAccessed: '2025-10-07' },
-    { id: 5, reportName: 'Customer Satisfaction Survey', groupName: 'Customer Service Group', dateAccessed: '2025-10-06' },
+    { id: 1, reportName: 'Sales Summary Q1', groupName: 'Credit Card Group', dateAccessed: '2025-02-12' },
+    { id: 2, reportName: 'Customer Retention Report', groupName: 'Customer Service Group', dateAccessed: '2025-03-10' },
+    { id: 3, reportName: 'Inventory Status', groupName: 'Operations Group', dateAccessed: '2025-01-25' },
+    { id: 4, reportName: 'Q4 Financial Report', groupName: 'Loan Group', dateAccessed: '2025-01-15' },
+    { id: 5, reportName: 'Employee Performance Review', groupName: 'Customer Service Group', dateAccessed: '2025-02-20' }
   ];
 
   // API integration code - uncomment when backend is ready
@@ -88,10 +93,22 @@ const Dashboard = () => {
 
   // Temporary useEffect for demo - remove when API is integrated
   useEffect(() => {
+    
+    const fetchFavourites = async () => {
+      if (!userObj || typeof userObj.id !== "number") return;
+      try {
+        const res = await axios.get(`http://localhost:8080/api/bookmarks/user/${userObj.id}`);
+        setFavourites(res.data.map(fav => fav.reportId)); // Store array of bookmarked reportIds
+      } catch (err) {
+        setFavourites([]);
+      }
+    };
+    fetchFavourites();
+
     setSubscribedGroups(staticSubscribedGroups);
     setRecentReports(staticRecentReports);
     setLoading(false);
-  }, []);
+  }, [userObj]); // Added userObj to react properly on login changes
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [selectedReports, setSelectedReports] = useState([]);
@@ -144,6 +161,29 @@ const Dashboard = () => {
     alert(`Downloading report: "${reportName}"`);
   };
 
+  console.log('Dashboard user', user);
+  
+
+  const handleStarToggle = async (report) => {
+    if (!userObj || typeof userObj.id !== "number" || !report.id) {
+      alert('User or report ID missing!');
+      return;
+    }
+    const isBookmarked = favourites.includes(report.id);
+    try {
+      if (!isBookmarked) {
+        await axios.post(`http://localhost:8080/api/bookmarks?userId=${userObj.id}&reportId=${report.id}`);
+        setFavourites([...favourites, report.id]);
+      } else {
+        await axios.delete(`http://localhost:8080/api/bookmarks?userId=${userObj.id}&reportId=${report.id}`);
+        setFavourites(favourites.filter(id => id !== report.id));
+      }
+    } catch (err) {
+      alert(`Failed to ${isBookmarked ? "remove" : "add"} bookmark: ` + (err.response?.data || err.message));
+    }
+  };
+  
+
   return (
     <div className="container-fluid p-4">
       <div className="dashboard-header mb-4">
@@ -153,12 +193,13 @@ const Dashboard = () => {
         </div>
         <div className="dashboard-header-right">
           <ReportSearch />
+          <UserNotification userId={userObj?.id} />
         </div>
       </div>
 
       <div className="groups-section mb-4">
         <h5 className="text-dark mb-3 groups-title">My subscribed Groups</h5>
-        
+
         <div className="groups-carousel position-relative">
           <button 
             className="carousel-btn carousel-btn-prev"
@@ -198,6 +239,19 @@ const Dashboard = () => {
           </span>
         </div>
       </div>
+
+      {userObj && userObj.id
+        ? (
+          <FavouritesSection 
+            userId={userObj.id} 
+            favourites={favourites} 
+            setFavourites={setFavourites}
+            recentReports={recentReports}
+          />
+        )
+        : (
+          <div>Loading user...</div>
+        )}
 
       <div className="card shadow-sm">
         <div className="card-header bg-light d-flex justify-content-between align-items-center">
@@ -243,9 +297,10 @@ const Dashboard = () => {
                   <td>{report.groupName}</td>
                   <td>{report.dateAccessed}</td>
                   <td style={{ textAlign: 'center' }}>
-                    <i 
-                      className="bi bi-star action-icon star-icon"
-                      onClick={() => handleBookmark(report.id, report.reportName)}
+                    <i
+                      className={`bi ${favourites.includes(report.id) ? "bi-star-fill text-warning" : "bi-star"} action-icon star-icon`}
+                      onClick={() => handleStarToggle(report)}
+                      style={{ cursor: 'pointer' }}
                     ></i>
                   </td>
                   <td style={{ textAlign: 'center' }}>

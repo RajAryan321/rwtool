@@ -11,17 +11,24 @@ export const useAuth = () => {
 };
 
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(null);
+  const [userObj, setUserObj] = useState(null); // The full object
+  const [userString, setUserString] = useState(""); // For rendering as string when needed
   const [userRole, setUserRole] = useState(null);
-  const [token, setToken] = useState(null); // For JWT token
+  const [token, setToken] = useState(null);
 
   useEffect(() => {
     const storedUser = localStorage.getItem('user');
     const storedRole = localStorage.getItem('userRole');
     const storedToken = localStorage.getItem('token');
-    console.log('AuthContext useEffect - storedUser:', storedUser, 'storedRole:', storedRole);
     if (storedUser && storedRole) {
-      setUser(storedUser);
+      try {
+        const obj = JSON.parse(storedUser);
+        setUserObj(obj); // Object for features
+        setUserString(obj.email); // String for rendering
+      } catch {
+        setUserObj(null);
+        setUserString("");
+      }
       setUserRole(storedRole);
       setToken(storedToken);
     }
@@ -29,45 +36,23 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (email, password) => {
     try {
-      // Static login logic (current implementation)
       let role;
+      let id;
       if (email === 'admin@sc.com' && password === '123') {
-        role = 'Admin';
+        id = 1; role = 'Admin';
       } else if (email === 'user@sc.com' && password === '123') {
-        role = 'User';
+        id = 2; role = 'User';
       } else if (email === 'operations@sc.com' && password === '123') {
-        role = 'Operations';
+        id = 3; role = 'Operations';
       } else {
         throw new Error('Invalid credentials');
       }
-
-      setUser(email);
+      const userObj = { id, email, role };
+      setUserObj(userObj);
+      setUserString(email);
       setUserRole(role);
-      localStorage.setItem('user', email);
+      localStorage.setItem('user', JSON.stringify(userObj));
       localStorage.setItem('userRole', role);
-
-      // Commented API login call - uncomment when backend is ready
-      /*
-      const response = await fetch('http://localhost:8080/api/auth/login', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ email, password }),
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        setUser(data.user.email);
-        setUserRole(data.user.role);
-        setToken(data.token);
-        localStorage.setItem('user', data.user.email);
-        localStorage.setItem('userRole', data.user.role);
-        localStorage.setItem('token', data.token);
-      } else {
-        throw new Error('Login failed');
-      }
-      */
     } catch (error) {
       console.error('Login error:', error);
       throw error;
@@ -75,7 +60,8 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = () => {
-    setUser(null);
+    setUserObj(null);
+    setUserString("");
     setUserRole(null);
     setToken(null);
     localStorage.removeItem('user');
@@ -84,11 +70,12 @@ export const AuthProvider = ({ children }) => {
   };
 
   const value = {
-    user,
+    user: userString,           // For rendering in components
+    userObj,                   // For features needing id/email/role
     userRole,
     login,
     logout,
-    isAuthenticated: !!user,
+    isAuthenticated: !!userObj,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
